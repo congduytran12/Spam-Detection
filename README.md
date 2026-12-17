@@ -87,6 +87,11 @@ RoBERTa confusion matrix on the test set: 3,370 ham and 2,022 spam correct, 20 f
 
 Training setup: max length 256, batch size 32, learning rate 2e-5, 4 epochs, best checkpoint chosen by validation F1 (0.9848 at epoch 3).
 
+### Demo
+app.py is a small Gradio interface with an adjustable spam threshold.
+- On Colab, using the model saved in Google Drive: [notebooks/demo_colab.ipynb](notebooks/demo_colab.ipynb)
+- Locally: pip install gradio, then python app.py --model path/to/saved_model
+
 ### Limitations
 - Some of the most confident errors look like mislabelled examples, mostly in the Telegram data.
 - Scores on unseen sources are much lower than on the mixed test set (tables below).
