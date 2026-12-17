@@ -23,6 +23,8 @@ The model  is fine-tuned RoBERTa base:
 roberta-base: https://huggingface.co/roberta-base
 
 ## Metrics
+The plots in this section come from the original run, whose splits still contained duplicates. Current results are under [Results on deduplicated data](#results-on-deduplicated-data).
+
 Loss    |  Accuracy      |  Precision / Recall     |    Confusion Matrix          
 :-------------------------:|:-------------------------:|:-------------------------:|:-------------------------: 
 ![](plots/train_validation_loss.jpg "Train / Validation Loss") Train / Validation | ![](plots/validation_accuracy.jpg "Validation Accuracy") Validation | ![](plots/validation_precision_recall.jpg "Validation Precision / Recall")  Validation | ![](plots/confusion_matrix.png "confusion_matrix")  Testing Set
@@ -61,25 +63,40 @@ To run the demo, please run the following file: demo.ipynb
 
 
 
-## Baseline: TF-IDF + Logistic Regression (deduplicated data)
+## Results on deduplicated data
 
-The numbers in this section use the leakage-free splits from data/utils/clean_and_split.py (43,537 train / 5,443 val / 5,443 test). The older RoBERTa results above were measured on splits that still contained duplicates, so the two are not directly comparable.
+The three sources contain duplicated messages, so the data is now cleaned before splitting (data/utils/clean_and_split.py): 54,423 unique messages, split 43,537 train / 5,443 val / 5,443 test, stratified by source and label. No text appears in more than one split.
 
-Reproduce with: python data/utils/clean_and_split.py && python baseline.py
+| Test set (5,443 messages) | TF-IDF + Logistic Regression | RoBERTa-base |
+|---|---|---|
+| Accuracy | 96.90% | **99.06%** |
+| Precision (spam) | 96.63% | **99.02%** |
+| Recall (spam) | 95.08% | **98.49%** |
+| F1 (spam) | 95.85% | **98.75%** |
+| PR-AUC | 99.08% | **99.73%** |
 
-| Test set | Rows | Accuracy | Precision | Recall | F1 |
-|---|---|---|---|---|---|
-| All | 5,443 | 96.90% | 96.63% | 95.08% | 95.85% |
-| Enron | 2,937 | 97.65% | 99.11% | 95.90% | 97.48% |
-| SMS | 516 | 97.67% | 87.14% | 95.31% | 91.04% |
-| Telegram | 1,990 | 95.58% | 92.23% | 93.16% | 92.69% |
+F1 by source:
 
-Cross-source generalisation (the tested source is left out of training):
+| Source | Test rows | TF-IDF + LR | RoBERTa-base |
+|---|---|---|---|
+| Enron | 2,937 | 97.48% | 99.28% |
+| SMS | 516 | 91.04% | 99.21% |
+| Telegram | 1,990 | 92.69% | 97.47% |
 
-| Tested on (unseen source) | Accuracy | Precision | Recall | F1 |
+RoBERTa confusion matrix on the test set: 3,370 ham and 2,022 spam correct, 20 false positives, 31 false negatives.
+
+Training setup: max length 256, batch size 32, learning rate 2e-5, 4 epochs, best checkpoint chosen by validation F1 (0.9848 at epoch 3).
+
+### Limitations
+- Some of the most confident errors look like mislabelled examples, mostly in the Telegram data.
+- The TF-IDF baseline generalises noticeably worse to a source it was not trained on (table below). This test has not been run for RoBERTa yet.
+
+| Baseline tested on an unseen source | Accuracy | Precision | Recall | F1 |
 |---|---|---|---|---|
 | Enron | 87.44% | 93.60% | 78.85% | 85.59% |
 | SMS | 96.12% | 78.21% | 95.31% | 85.92% |
 | Telegram | 85.23% | 76.90% | 72.79% | 74.79% |
 
-To retrain RoBERTa on the same splits, use [notebooks/train_colab.ipynb](notebooks/train_colab.ipynb).
+### Reproduce
+- Baseline: python data/utils/clean_and_split.py && python baseline.py
+- RoBERTa: [notebooks/train_colab.ipynb](notebooks/train_colab.ipynb) (Google Colab, T4 GPU)
