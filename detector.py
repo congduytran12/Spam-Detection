@@ -47,7 +47,7 @@ class SpamMessageDetector:
             train_text = train_data['text'].values
             train_labels = train_data['label'].values
             train_dataset = SpamMessageDataset(train_text, train_labels, self.tokenizer, max_length=self.max_length)
-            val_data = pd.read_csv(train_data_path)
+            val_data = pd.read_csv(val_data_path)
             val_text = val_data['text'].values
             val_labels = val_data['label'].values
             val_dataset = SpamMessageDataset(val_text, val_labels, self.tokenizer, max_length=self.max_length)
