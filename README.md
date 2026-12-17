@@ -9,7 +9,7 @@ The dataset consists of messages labeled by spam or ham (not spam), merged from 
 
 The prepare script for enron is available at https://github.com/congduytran12/Spam-Detection/tree/main/data/enron.
 The prepare script for telegram is available at https://github.com/congduytran12/Spam-Detection/tree/main/data/telegram.
-The data is split into 80% train, 10% validation, and 10% test sets; the scripts used to split and merge of the 3 data sources are available at https://github.com/congduytran12/Spam-Detection/tree/main/data/utils.
+The data is split into 80% train, 10% validation, and 10% test sets; the scripts used to split and merge of the 3 data sources are available at https://github.com/congduytran12/Spam-Detection/tree/main/data/utils. The cleaned, deduplicated splits are generated into `data/clean/` and are not committed (see Results on deduplicated data).
 
 ### Dataset Class Distribution
 
@@ -36,6 +36,8 @@ Loss    |  Accuracy      |  Precision / Recall     |    Confusion Matrix
 - pandas
 - tqdm
 - matplotlib
+- scikit-learn (TF-IDF baseline)
+- gradio (only for app.py)
 
 
 ### Install
@@ -45,12 +47,16 @@ pip install -r requirements.txt
 
 ## Directory Structure
 ```
-├─── data/          contains csv data files
-├─── plots/         contains metrics results and plots   
-├─── roberta-spam   trained model weights 
-├─── utils/         contains helper functions
-├─── demo.ipynb     jupyter notebook ipynb file to run the demo 
-├─── detector.py    SpamMessageDetector with methods train, evaluate, detect 
+├─── data/          raw sources (sms, telegram, enron) and the scripts in data/utils;
+│                   clean_and_split.py writes the cleaned splits to data/clean/ (not committed)
+├─── notebooks/     Colab notebooks: train, demo, leave-one-source-out and threshold, deploy to Hugging Face
+├─── plots/         metrics results and plots
+├─── roberta-spam/  tokenizer and config files of the trained model (the weights are not in the repository)
+├─── utils/         helper functions
+├─── app.py         Gradio demo with an adjustable spam threshold
+├─── baseline.py    TF-IDF + Logistic Regression baseline
+├─── demo.ipynb     notebook to train, evaluate and try the detector
+├─── detector.py    SpamMessageDetector with methods train, evaluate, detect
 └─── dataset.py     custom dataset class for spam messages
 ```
 
@@ -58,7 +64,7 @@ pip install -r requirements.txt
 To download the RoBERTa model, please follow this Google Drive link: https://drive.google.com/drive/folders/1xU3fmJUO2oHHRfa1NBr6HarM7tWeGmOk
 
 ## Running Demo
-To run the demo, please run the following file: demo.ipynb
+First create the cleaned splits with `python data/utils/clean_and_split.py` (they go to `data/clean/`), then open demo.ipynb. For the Gradio app, see Demo below.
 
 
 
