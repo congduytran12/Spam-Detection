@@ -22,16 +22,16 @@ def compute_metrics(y_true, y_pred, positive_label="spam", negative_label="ham")
     # accuray calculation
     accuracy = np.mean(y_true == y_pred)
     
-    # true positives, false positives, and false negatives calculation
-    tp = np.sum(y_true == y_pred)  # true positive count (both true and predicted labels are the same)
-    fp = np.sum((y_true != y_pred) & (y_pred == positive_label))  # false positive count (true label is negative, but predicted is positive)
-    fn = np.sum((y_true != y_pred) & (y_pred == negative_label))  # flase negative count (true label is positive, but predicted is negative)
-    
-    # precision, recall, and F1-score calculation
-    precision = tp / (tp + fp)
-    recall = tp / (tp + fn)
-    f1 = 2 * (precision * recall) / (precision + recall)
-    
+    # true positives, false positives, and false negatives calculation (relative to the positive label)
+    tp = np.sum((y_true == positive_label) & (y_pred == positive_label))  # spam predicted as spam
+    fp = np.sum((y_true != positive_label) & (y_pred == positive_label))  # ham predicted as spam
+    fn = np.sum((y_true == positive_label) & (y_pred != positive_label))  # spam predicted as ham
+
+    # precision, recall, and F1-score calculation (0 when the denominator is 0)
+    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+    f1 = 2 * (precision * recall) / (precision + recall) if (precision + recall) > 0 else 0.0
+
     return accuracy, precision, recall, f1
 
 
