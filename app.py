@@ -10,6 +10,13 @@ It can also be a Hugging Face model id. The MODEL_DIR environment variable sets 
 import argparse
 import os
 
+try:
+    import spaces  # Hugging Face ZeroGPU; must be imported before torch
+    gpu = spaces.GPU(duration=15)
+except ImportError:  # local runs and Colab
+    def gpu(fn):
+        return fn
+
 import gradio as gr
 import torch
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
@@ -29,6 +36,7 @@ def build(model_dir):
     tokenizer = AutoTokenizer.from_pretrained(model_dir)
     model = AutoModelForSequenceClassification.from_pretrained(model_dir).to(device).eval()
 
+    @gpu
     @torch.no_grad()
     def predict(message, threshold):
         text = " ".join((message or "").split())  # same whitespace cleanup as the training data
