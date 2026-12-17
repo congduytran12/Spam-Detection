@@ -59,3 +59,27 @@ To download the RoBERTa model, please follow this Google Drive link: https://dri
 To run the demo, please run the following file: demo.ipynb
 
 
+
+
+## Baseline: TF-IDF + Logistic Regression (deduplicated data)
+
+The numbers in this section use the leakage-free splits from data/utils/clean_and_split.py (43,537 train / 5,443 val / 5,443 test). The older RoBERTa results above were measured on splits that still contained duplicates, so the two are not directly comparable.
+
+Reproduce with: python data/utils/clean_and_split.py && python baseline.py
+
+| Test set | Rows | Accuracy | Precision | Recall | F1 |
+|---|---|---|---|---|---|
+| All | 5,443 | 96.90% | 96.63% | 95.08% | 95.85% |
+| Enron | 2,937 | 97.65% | 99.11% | 95.90% | 97.48% |
+| SMS | 516 | 97.67% | 87.14% | 95.31% | 91.04% |
+| Telegram | 1,990 | 95.58% | 92.23% | 93.16% | 92.69% |
+
+Cross-source generalisation (the tested source is left out of training):
+
+| Tested on (unseen source) | Accuracy | Precision | Recall | F1 |
+|---|---|---|---|---|
+| Enron | 87.44% | 93.60% | 78.85% | 85.59% |
+| SMS | 96.12% | 78.21% | 95.31% | 85.92% |
+| Telegram | 85.23% | 76.90% | 72.79% | 74.79% |
+
+To retrain RoBERTa on the same splits, use [notebooks/train_colab.ipynb](notebooks/train_colab.ipynb).
