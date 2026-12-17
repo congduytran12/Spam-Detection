@@ -89,14 +89,26 @@ Training setup: max length 256, batch size 32, learning rate 2e-5, 4 epochs, bes
 
 ### Limitations
 - Some of the most confident errors look like mislabelled examples, mostly in the Telegram data.
-- The TF-IDF baseline generalises noticeably worse to a source it was not trained on (table below). This test has not been run for RoBERTa yet.
+- Scores on unseen sources are much lower than on the mixed test set (tables below).
 
-| Baseline tested on an unseen source | Accuracy | Precision | Recall | F1 |
-|---|---|---|---|---|
-| Enron | 87.44% | 93.60% | 78.85% | 85.59% |
-| SMS | 96.12% | 78.21% | 95.31% | 85.92% |
-| Telegram | 85.23% | 76.90% | 72.79% | 74.79% |
+### Unseen sources (leave-one-source-out)
+Each model is trained on two sources and tested on the test split of the third. Threshold 0.5.
+
+| Unseen source | Model | Accuracy | Precision | Recall | F1 | PR-AUC |
+|---|---|---|---|---|---|---|
+| Enron | TF-IDF + LR | 87.44% | 93.60% | 78.85% | 85.59% | 94.54% |
+| Enron | RoBERTa-base | 90.33% | 97.84% | 81.37% | 88.85% | 98.48% |
+| SMS | TF-IDF + LR | 96.12% | 78.21% | 95.31% | 85.92% | 96.24% |
+| SMS | RoBERTa-base | 92.83% | 63.64% | 98.44% | 77.30% | 98.15% |
+| Telegram | TF-IDF + LR | 85.23% | 76.90% | 72.79% | 74.79% | 84.19% |
+| Telegram | RoBERTa-base | 79.75% | 60.25% | 96.16% | 74.08% | 91.31% |
+
+RoBERTa has the higher PR-AUC on all three unseen sources, so it ranks messages better. At threshold 0.5, however, it flags far more legitimate SMS and Telegram messages than the baseline does. A new source therefore needs its threshold set on a labelled sample from that source.
+
+### Decision threshold
+On the mixed data, the threshold with the best validation F1 was 0.27 (0.9851 vs 0.9848 at 0.5). On test it gave F1 98.63% vs 98.75% at 0.5, so 0.5 is kept.
 
 ### Reproduce
 - Baseline: python data/utils/clean_and_split.py && python baseline.py
 - RoBERTa: [notebooks/train_colab.ipynb](notebooks/train_colab.ipynb) (Google Colab, T4 GPU)
+- Unseen sources and threshold: [notebooks/loso_threshold_colab.ipynb](notebooks/loso_threshold_colab.ipynb) (Google Colab, T4 GPU)
