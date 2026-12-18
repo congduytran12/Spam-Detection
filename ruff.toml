@@ -1,0 +1,5 @@
+# Correctness checks only: syntax errors, undefined names, unused imports and variables. No style rules.
+extend-exclude = ["*.ipynb"]
+
+[lint]
+select = ["E9", "F"]
