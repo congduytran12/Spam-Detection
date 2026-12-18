@@ -36,7 +36,7 @@ def plot_heatmap(cm, saveToFile=None, annot=True, fmt="d", cmap="Blues", xtickla
                 value = cm[i, j]
                 # text color based on cell value
                 text_color = 'white' if norm(value) > 0.5 else 'black'  
-                text = ax.text(j, i, format(value, fmt), ha="center", va="center", color=text_color)
+                ax.text(j, i, format(value, fmt), ha="center", va="center", color=text_color)
 
     # set axis ticks and labels
     if xticklabels:
@@ -52,7 +52,7 @@ def plot_heatmap(cm, saveToFile=None, annot=True, fmt="d", cmap="Blues", xtickla
     ax.set_title("Confusion Matrix Heatmap")
 
     # add a colorbar
-    cbar = ax.figure.colorbar(im, ax=ax)
+    ax.figure.colorbar(im, ax=ax)
 
     # show the plot
     if(saveToFile is not None):
