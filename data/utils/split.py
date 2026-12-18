@@ -1,5 +1,4 @@
 import pandas as pd
-import random
 import math
 import argparse
 import os
@@ -13,7 +12,7 @@ def split_dataset(filename, train_ratio):
     train_size = math.floor(len(df) * train_ratio)
     remaining_data = df.iloc[train_size:]
 
-    val_size = test_size = math.floor(len(remaining_data) / 2)
+    val_size = math.floor(len(remaining_data) / 2)
 
     train_data = df.iloc[:train_size]
     val_data = remaining_data.iloc[:val_size]
