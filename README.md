@@ -98,7 +98,7 @@ Training setup: max length 256, batch size 32, learning rate 2e-5, 4 epochs, bes
 
 ### Demo
 app.py is a small Gradio interface with an adjustable spam threshold.
-- Live demo on Hugging Face Spaces: https://huggingface.co/spaces/congduytran12/spam-detector
+- Live demo on Hugging Face Spaces: https://huggingface.co/spaces/congduytran12/ml-demos (Spam detector tab)
 - On Colab, using the model saved in Google Drive: [notebooks/demo_colab.ipynb](notebooks/demo_colab.ipynb)
 - Locally: pip install gradio, then python app.py --model path/to/saved_model
 
