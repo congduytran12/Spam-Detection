@@ -18,6 +18,7 @@ except ImportError:  # local runs and Colab
         return fn
 
 import batch
+import explain
 import gradio as gr
 import torch
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
@@ -65,6 +66,14 @@ def build(model_dir):
     def check_file(path, threshold):
         return batch.run_file(path, spam_probabilities, threshold)
 
+    @gpu
+    def explain_message(message):
+        text = " ".join((message or "").split())
+        if not text:
+            return "### Type or paste a message first", []
+        pairs, truncated = explain.word_impacts(text, spam_probabilities)
+        return explain.summary(pairs, truncated), explain.highlight(pairs)
+
     with gr.Blocks(title="Spam detector") as demo:
         gr.Markdown("# Spam detector\nRoBERTa-base fine-tuned on English SMS, Telegram and email messages. "
                     "Accuracy is much lower on kinds of messages it was not trained on.")
@@ -76,6 +85,15 @@ def build(model_dir):
         probs = gr.Label(label="Probabilities")
         button.click(predict, [message, threshold], [verdict, probs])
         gr.Examples(EXAMPLES, [message], label="Try an example (then press Check)")
+        with gr.Accordion("Which words matter?", open=False):
+            gr.Markdown("Takes each word out in turn and measures how much the spam probability changes. Red words push "
+                        "towards spam, green words towards not spam. It shows what the model reacts to; it is a hint, "
+                        "not a proof. Messages longer than %d words are explained for their first words only." % explain.MAX_WORDS)
+            explain_button = gr.Button("Explain the message above")
+            explain_summary = gr.Markdown()
+            explain_words = gr.HighlightedText(label="Words", combine_adjacent=False, show_legend=True,
+                                               color_map=explain.COLORS)
+            explain_button.click(explain_message, [message], [explain_summary, explain_words])
         with gr.Accordion("Check many messages at once", open=False):
             gr.Markdown("Upload a CSV with a `message` column, or a text file with one message per line "
                         "(up to %d messages). The threshold above applies; the result can be downloaded as CSV."

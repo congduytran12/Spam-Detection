@@ -58,7 +58,8 @@ pip install -r requirements.txt
 ├─── utils/         helper functions
 ├─── app.py         Gradio demo with an adjustable spam threshold and a batch check of CSV or text files
 ├─── batch.py       reads message files and writes the result CSV (no model needed)
-├─── tests/         pytest for batch.py
+├─── explain.py     word-by-word explanation of a verdict (no model needed)
+├─── tests/         pytest for batch.py and explain.py
 ├─── baseline.py    TF-IDF + Logistic Regression baseline
 ├─── demo.ipynb     notebook to train, evaluate and try the detector
 ├─── detector.py    SpamMessageDetector with methods train, evaluate, detect
@@ -103,6 +104,7 @@ app.py is a small Gradio interface with an adjustable spam threshold.
 - Live demo on Hugging Face Spaces: https://huggingface.co/spaces/congduytran12/ml-demos (Spam detector tab)
 - On Colab, using the model saved in Google Drive: [notebooks/demo_colab.ipynb](notebooks/demo_colab.ipynb)
 - Locally: pip install gradio, then python app.py --model path/to/saved_model
+- **Which words matter**: under "Which words matter?" press "Explain the message above". Every word is taken out in turn and the change in the spam probability is shown (red words push towards spam, green towards not spam), with a one-line summary of the strongest words. This is occlusion, so it needs one extra model run per word (the first 60 words of a long message). It shows what the model reacts to, not why it was trained that way. The logic is in `explain.py`, tested without the model in `tests/test_explain.py`.
 - **Many messages at once**: under "Check many messages at once" upload a CSV with a `message` column (or a text file with one message per line), up to 500 messages. The threshold above the box applies, the table shows each message with its spam probability and label, and the result can be downloaded as CSV (`message,spam_probability,label`). The reading and writing of the files is in `batch.py`, tested without the model in `tests/test_batch.py`.
 
 ### Limitations
