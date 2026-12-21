@@ -87,7 +87,7 @@ def build(model_dir):
         gr.Examples(EXAMPLES, [message], label="Try an example (then press Check)")
         with gr.Accordion("Which words matter?", open=False):
             gr.Markdown("Takes each word out in turn and measures how much the message's spam score changes (as odds, so even a message "
-                        "that is 99.9% spam shows its key words). Red words push "
+                        "that is 99.9%% spam shows its key words). Red words push "
                         "towards spam, green words towards not spam. It shows what the model reacts to; it is a hint, "
                         "not a proof. Messages longer than %d words are explained for their first words only." % explain.MAX_WORDS)
             explain_button = gr.Button("Explain the message above")
