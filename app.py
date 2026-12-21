@@ -24,10 +24,10 @@ from transformers import AutoModelForSequenceClassification, AutoTokenizer
 MAX_LEN = 256  # same as training
 
 EXAMPLES = [
-    ["Congratulations! You have won a $1000 gift card. Click http://bit.ly/claim now to receive your prize.", 0.5],
-    ["Hey, are we still meeting for lunch tomorrow at 12?", 0.5],
-    ["URGENT: your account has been suspended. Verify your password here to restore access.", 0.5],
-    ["Can you send me the slides from this morning's meeting?", 0.5],
+    "Congratulations! You have won a $1000 gift card. Click http://bit.ly/claim now to receive your prize.",
+    "Hey, are we still meeting for lunch tomorrow at 12?",
+    "URGENT: your account has been suspended. Verify your password here to restore access.",
+    "Can you send me the slides from this morning's meeting?",
 ]
 
 
@@ -41,11 +41,15 @@ def build(model_dir):
     def predict(message, threshold):
         text = " ".join((message or "").split())  # same whitespace cleanup as the training data
         if not text:
-            return "Type a message first.", None
+            return "### Type or paste a message first", None
         enc = tokenizer(text, truncation=True, max_length=MAX_LEN, return_tensors="pt").to(device)
         spam = torch.softmax(model(**enc).logits.float(), dim=-1)[0, 1].item()
-        verdict = "SPAM" if spam >= threshold else "Not spam"
-        return f"{verdict} (spam probability {spam:.1%}, threshold {threshold:.2f})", {"spam": spam, "ham": 1 - spam}
+        if spam >= threshold:
+            verdict = '### <span style="color:#dc2626">🚫 Spam</span>'
+        else:
+            verdict = '### <span style="color:#16a34a">✅ Not spam</span>'
+        detail = f"Spam probability {spam:.1%}; the threshold is {threshold:.2f}."
+        return f"{verdict}\n\n{detail}", {"spam": spam, "ham": 1 - spam}
 
     with gr.Blocks(title="Spam detector") as demo:
         gr.Markdown("# Spam detector\nRoBERTa-base fine-tuned on English SMS, Telegram and email messages. "
@@ -54,10 +58,10 @@ def build(model_dir):
         threshold = gr.Slider(0.05, 0.95, value=0.5, step=0.01, label="Spam threshold",
                               info="Raise it to flag fewer legitimate messages, lower it to miss less spam.")
         button = gr.Button("Check", variant="primary")
-        verdict = gr.Textbox(label="Result", interactive=False)
+        verdict = gr.Markdown("### Result appears here", label="Result")
         probs = gr.Label(label="Probabilities")
         button.click(predict, [message, threshold], [verdict, probs])
-        gr.Examples(EXAMPLES, [message, threshold])
+        gr.Examples(EXAMPLES, [message], label="Try an example (then press Check)")
 
     return demo
 
