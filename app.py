@@ -17,6 +17,7 @@ except ImportError:  # local runs and Colab
     def gpu(fn):
         return fn
 
+import batch
 import gradio as gr
 import torch
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
@@ -51,6 +52,19 @@ def build(model_dir):
         detail = f"Spam probability {spam:.1%}; the threshold is {threshold:.2f}."
         return f"{verdict}\n\n{detail}", {"spam": spam, "ham": 1 - spam}
 
+    @torch.no_grad()
+    def spam_probabilities(texts, size=16):
+        probs = []
+        for i in range(0, len(texts), size):
+            enc = tokenizer(texts[i:i + size], truncation=True, max_length=MAX_LEN, padding=True,
+                            return_tensors="pt").to(device)
+            probs += torch.softmax(model(**enc).logits.float(), dim=-1)[:, 1].tolist()
+        return probs
+
+    @gpu
+    def check_file(path, threshold):
+        return batch.run_file(path, spam_probabilities, threshold)
+
     with gr.Blocks(title="Spam detector") as demo:
         gr.Markdown("# Spam detector\nRoBERTa-base fine-tuned on English SMS, Telegram and email messages. "
                     "Accuracy is much lower on kinds of messages it was not trained on.")
@@ -62,6 +76,16 @@ def build(model_dir):
         probs = gr.Label(label="Probabilities")
         button.click(predict, [message, threshold], [verdict, probs])
         gr.Examples(EXAMPLES, [message], label="Try an example (then press Check)")
+        with gr.Accordion("Check many messages at once", open=False):
+            gr.Markdown("Upload a CSV with a `message` column, or a text file with one message per line "
+                        "(up to %d messages). The threshold above applies; the result can be downloaded as CSV."
+                        % batch.MAX_MESSAGES)
+            file = gr.File(label="Messages (.csv or .txt)", file_types=[".csv", ".txt"])
+            file_button = gr.Button("Check the file")
+            file_summary = gr.Markdown()
+            table = gr.Dataframe(headers=list(batch.FIELDS), interactive=False, wrap=True)
+            download = gr.File(label="Result (CSV)")
+            file_button.click(check_file, [file, threshold], [file_summary, table, download])
 
     return demo
 

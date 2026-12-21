@@ -56,7 +56,9 @@ pip install -r requirements.txt
 ├─── plots/         metrics results and plots
 ├─── roberta-spam/  tokenizer and config files of the trained model (the weights are not in the repository)
 ├─── utils/         helper functions
-├─── app.py         Gradio demo with an adjustable spam threshold
+├─── app.py         Gradio demo with an adjustable spam threshold and a batch check of CSV or text files
+├─── batch.py       reads message files and writes the result CSV (no model needed)
+├─── tests/         pytest for batch.py
 ├─── baseline.py    TF-IDF + Logistic Regression baseline
 ├─── demo.ipynb     notebook to train, evaluate and try the detector
 ├─── detector.py    SpamMessageDetector with methods train, evaluate, detect
@@ -101,6 +103,7 @@ app.py is a small Gradio interface with an adjustable spam threshold.
 - Live demo on Hugging Face Spaces: https://huggingface.co/spaces/congduytran12/ml-demos (Spam detector tab)
 - On Colab, using the model saved in Google Drive: [notebooks/demo_colab.ipynb](notebooks/demo_colab.ipynb)
 - Locally: pip install gradio, then python app.py --model path/to/saved_model
+- **Many messages at once**: under "Check many messages at once" upload a CSV with a `message` column (or a text file with one message per line), up to 500 messages. The threshold above the box applies, the table shows each message with its spam probability and label, and the result can be downloaded as CSV (`message,spam_probability,label`). The reading and writing of the files is in `batch.py`, tested without the model in `tests/test_batch.py`.
 
 ### Limitations
 - Some of the most confident errors look like mislabelled examples, mostly in the Telegram data.
