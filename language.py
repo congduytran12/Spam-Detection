@@ -8,14 +8,18 @@ A message is reported as not English when it has enough text to judge and either
 One detector alone is not enough: langdetect called 2.2% of the real English messages in data/sms/ foreign ("Good stuff,
 will do." came out as Welsh, "WHO ARE YOU SEEING?" as Somali) and langid 1.9%, but both together only 0.2%.
 tests/test_language.py repeats that measurement. It is a hint, not a proof. Slang and messages of fewer than 4 words
-are not judged, and a message typed without accents ("ban oi cho minh hoi gia") is often missed.
+are not judged by the detectors (the script rule has its own minimum of 4 letters, because Chinese or Japanese text has
+no spaces between words), and a message typed without accents ("ban oi cho minh hoi gia") is often missed.
 
 No machine-learning imports here, so the logic is tested without the model (tests/test_language.py). The two detectors
 are optional (pip install langdetect langid); without both of them only the script rule applies.
 """
+import logging
 import re
 import unicodedata
 from functools import lru_cache
+
+log = logging.getLogger(__name__)
 
 MIN_WORDS = 4  # fewer words are not judged by the detectors
 MIN_LETTERS = 4  # the script rule needs at least this many letters
@@ -37,8 +41,9 @@ def word_count(text):
 
 
 def non_latin_share(text):
-    """The share of the letters that are not in the Latin script (accented Latin letters such as ạ and ê count as Latin)."""
-    letters = [c for c in text if c.isalpha()]
+    """The share of the letters that are not in the Latin script (accented Latin letters such as ạ and ê count as Latin,
+    and so do fullwidth ones such as Ａ, which are compared in their normal form)."""
+    letters = [c for c in unicodedata.normalize("NFKC", text) if c.isalpha()]
     if not letters:
         return 0.0
     return sum(not unicodedata.name(c, "LATIN").startswith("LATIN") for c in letters) / len(letters)
@@ -73,6 +78,15 @@ def default_detectors():
         return ()
 
 
+def no_features(error):
+    """True for langdetect's error for a text it has nothing to go on with (only digits, symbols or emoji)."""
+    try:
+        from langdetect.lang_detect_exception import LangDetectException
+    except ImportError:
+        return False
+    return isinstance(error, LangDetectException)
+
+
 def base(code):
     return str(code).split("-")[0].lower()  # langdetect says zh-cn and zh-tw where langid says zh
 
@@ -97,7 +111,11 @@ def foreign(text, detectors=None):
     for detect in detectors:
         try:
             code, probability = detect(text)
-        except Exception:  # a text with nothing to go on, such as only digits
+        except Exception as error:
+            # No verdict means no warning: this is a hint, so a failing detector must not break the demo. langdetect
+            # raises when a text has nothing to go on (only digits); any other failure is logged so it is not hidden.
+            if not no_features(error):
+                log.warning("language detector failed: %s: %s", type(error).__name__, error)
             return (script, None)
         votes.append((base(code), probability))
     names = {code for code, _ in votes}
