@@ -1,11 +1,12 @@
 """Gradio demo for the fine-tuned RoBERTa spam detector.
 
-    pip install gradio transformers torch
+    pip install gradio transformers torch langdetect langid
     python app.py --model path/to/saved_model            # local only
     python app.py --model path/to/saved_model --share    # temporary public link
 
 The model folder is the one written by notebooks/train_colab.ipynb (SAVE_DIR).
 It can also be a Hugging Face model id. The MODEL_DIR environment variable sets the default.
+langdetect and langid are optional: they let the demo warn about messages that are not English (language.py).
 """
 import argparse
 import os
@@ -20,6 +21,7 @@ except ImportError:  # local runs and Colab
 import batch
 import explain
 import gradio as gr
+import language
 import torch
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
@@ -30,11 +32,15 @@ EXAMPLES = [
     "Hey, are we still meeting for lunch tomorrow at 12?",
     "URGENT: your account has been suspended. Verify your password here to restore access.",
     "Can you send me the slides from this morning's meeting?",
+    "Chúc mừng! Bạn đã trúng thưởng 1000$. Nhấn vào liên kết để nhận quà ngay.",  # not English: shows the language warning
 ]
 
 
 def build(model_dir):
     device = "cuda" if torch.cuda.is_available() else "cpu"
+    detectors = language.default_detectors()
+    if not detectors:
+        print("langdetect and langid are not both installed: only messages in non-Latin scripts get the language warning.")
     tokenizer = AutoTokenizer.from_pretrained(model_dir)
     model = AutoModelForSequenceClassification.from_pretrained(model_dir).to(device).eval()
 
@@ -51,7 +57,8 @@ def build(model_dir):
         else:
             verdict = '### <span style="color:#16a34a">✅ Not spam</span>'
         detail = f"Spam probability {spam:.1%}; the threshold is {threshold:.2f}."
-        return f"{verdict}\n\n{detail}", {"spam": spam, "ham": 1 - spam}
+        note = language.warning(text, detectors)  # the model only knows English
+        return f"{verdict}\n\n{detail}" + (f"\n\n{note}" if note else ""), {"spam": spam, "ham": 1 - spam}
 
     @torch.no_grad()
     def spam_probabilities(texts, size=16):
@@ -64,7 +71,8 @@ def build(model_dir):
 
     @gpu
     def check_file(path, threshold):
-        return batch.run_file(path, spam_probabilities, threshold)
+        return batch.run_file(path, spam_probabilities, threshold,
+                              foreign=lambda message: language.foreign(message, detectors)[0])
 
     @gpu
     def explain_message(message):
