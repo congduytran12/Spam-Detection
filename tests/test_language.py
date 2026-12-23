@@ -43,6 +43,26 @@ def test_a_detector_that_fails_has_no_opinion():
     assert language.foreign("12345 67890 11 22 33", [broken, broken]) == (False, None)
 
 
+def test_a_detector_that_fails_unexpectedly_is_logged_not_hidden(caplog):
+    def broken(text):
+        raise RuntimeError("model file missing")
+
+    with caplog.at_level("WARNING", logger="language"):
+        assert language.foreign(VIETNAMESE, [fake("vi"), broken]) == (False, None)  # still no warning for the user
+    assert "RuntimeError" in caplog.text and "model file missing" in caplog.text
+
+
+def test_a_text_with_nothing_to_go_on_is_not_logged_as_a_failure(caplog):
+    errors = pytest.importorskip("langdetect.lang_detect_exception")
+
+    def no_features(text):
+        raise errors.LangDetectException(errors.ErrorCode.CantDetectError, "No features in text.")
+
+    with caplog.at_level("WARNING", logger="language"):
+        assert language.foreign(VIETNAMESE, [fake("vi"), no_features]) == (False, None)
+    assert caplog.text == ""
+
+
 def test_short_messages_and_empty_ones_are_not_judged():
     sure = [fake("vi"), fake("vi")]
     assert language.foreign("Chào bạn nhé", sure) == (False, None)  # 3 words
@@ -70,11 +90,19 @@ def test_only_the_start_of_a_long_message_is_looked_at():
     seen = []
 
     def spy(text):
-        seen.append(len(text))
+        seen.append(text)
         return "vi", 0.99
 
-    language.foreign("chào bạn " * 500, [spy, spy])
-    assert seen == [language.MAX_CHARS, language.MAX_CHARS]
+    message = "start " + "chào bạn " * 500 + "end"
+    language.foreign(message, [spy, spy])
+    assert seen == [message[: language.MAX_CHARS]] * 2  # the first characters, not the last ones
+    assert seen[0].startswith("start") and "end" not in seen[0]
+
+
+def test_fullwidth_latin_letters_count_as_latin():
+    text = "Ｈｅｌｌｏ ｆｒｉｅｎｄ， ｈｏｗ ａｒｅ ｙｏｕ ｔｏｄａｙ"  # English typed with an East Asian input method
+    assert language.non_latin_share(text) == 0
+    assert language.foreign(text, [fake("en"), fake("en")]) == (False, None)
 
 
 def test_the_warning_names_the_language_when_it_is_known():

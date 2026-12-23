@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 
 import pytest
@@ -79,3 +80,10 @@ def test_the_note_lists_at_most_three_starts_and_shortens_long_messages():
     note = batch.foreign_note(["a" * 50, "b", "c", "d"], 10)
     assert note.count("\u201c") == 3 and "\u201cd\u201d" not in note and "a" * 30 + "\u2026" in note
     assert note.startswith("\u26a0\ufe0f 4 of 10 messages do not look like English")
+
+
+def test_the_note_cannot_carry_markdown_from_an_uploaded_message():
+    note = batch.foreign_note(["![x](http://example.invalid/a.png) <img src=x> more words here", "line one\n\n# a heading"], 5)
+    assert "![" not in note and "](" not in note and "<" not in note.replace("\\<", "") and "\n" not in note
+    shown = re.sub(r"\\(.)", r"\1", note)  # what a reader sees once the escapes are rendered
+    assert "![x](http://example.invalid/a" in shown and "line one # a heading" in shown
