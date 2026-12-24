@@ -41,6 +41,7 @@ Loss    |  Accuracy      |  Precision / Recall     |    Confusion Matrix
 - matplotlib
 - scikit-learn (TF-IDF baseline)
 - gradio (only for app.py)
+- langdetect and langid (only for app.py, optional: they let the demo warn about messages that are not English)
 
 
 ### Install
@@ -59,7 +60,8 @@ pip install -r requirements.txt
 ├─── app.py         Gradio demo with an adjustable spam threshold and a batch check of CSV or text files
 ├─── batch.py       reads message files and writes the result CSV (no model needed)
 ├─── explain.py     word-by-word explanation of a verdict (no model needed)
-├─── tests/         pytest for batch.py and explain.py
+├─── language.py   does a message look like English? (no model needed)
+├─── tests/         pytest for batch.py, explain.py and language.py
 ├─── baseline.py    TF-IDF + Logistic Regression baseline
 ├─── demo.ipynb     notebook to train, evaluate and try the detector
 ├─── detector.py    SpamMessageDetector with methods train, evaluate, detect
@@ -105,9 +107,11 @@ app.py is a small Gradio interface with an adjustable spam threshold.
 - On Colab, using the model saved in Google Drive: [notebooks/demo_colab.ipynb](notebooks/demo_colab.ipynb)
 - Locally: pip install gradio, then python app.py --model path/to/saved_model
 - **Which words matter**: under "Which words matter?" press "Explain the message above". Every word is taken out in turn and the change in the spam score is shown, measured in log-odds so that a message the model is already 99.9% sure about still shows its key words (red words push towards spam, green towards not spam), with a one-line summary of the strongest words. This is occlusion, so it needs one extra model run per word (the first 60 words of a long message). It shows what the model reacts to, not why it was trained that way. The logic is in `explain.py`, tested without the model in `tests/test_explain.py`.
+- **Language check**: the model was trained on English messages only, and for another language its verdict means little (a normal Vietnamese message was scored 60.9% spam). The demo therefore adds a warning under the verdict when the message does not look like English, and a line in the summary of a checked file saying how many messages do not. A message is reported when most of its letters are not Latin (Chinese, Russian, Arabic, ...) or when two language detectors, langdetect and langid, both name a language other than English with at least 90% confidence; messages of fewer than 4 words are not judged by the two detectors (the rule for other scripts has its own minimum of 4 letters, because Chinese and Japanese have no spaces between words). One detector alone called 2.2% of the 5,572 English messages in `data/sms/` foreign (for example "Good stuff, will do."), the two together 0.23% (13 messages, mostly slang such as "Is ur lecture over?"), and the pair found 28 of 34 non-English messages written for the tests in 15 languages, missing mostly Vietnamese typed without accents ("ban oi cho minh hoi gia san pham nay nhe"). It is a hint, not a proof. The logic is in `language.py`, tested without the model in `tests/test_language.py` (the tests with the real detectors run where both libraries are installed, and repeat the measurement above). Without both libraries only the rule for non-Latin scripts is active.
 - **Many messages at once**: under "Check many messages at once" upload a CSV with a `message` column (or a text file with one message per line), up to 500 messages. The threshold above the box applies, the table shows each message with its spam probability and label, and the result can be downloaded as CSV (`message,spam_probability,label`). The reading and writing of the files is in `batch.py`, tested without the model in `tests/test_batch.py`.
 
 ### Limitations
+- The model only knows English. On other languages its verdict is not meaningful, which is why the demo warns about them (see Language check above); the warning misses some messages, especially short ones and ones typed without accents.
 - Some of the most confident errors look like mislabelled examples, mostly in the Telegram data.
 - Scores on unseen sources are much lower than on the mixed test set (tables below).
 

@@ -5,6 +5,7 @@ No machine-learning imports here, so the logic is tested without the model (test
 import csv
 import io
 import os
+import re
 import tempfile
 
 MAX_MESSAGES = 500
@@ -51,8 +52,27 @@ def to_csv(rows):
     return out.getvalue()
 
 
-def run_file(path, probabilities, threshold):
-    """For the demo's file upload: (summary text, table rows, path of the result CSV)."""
+def excerpt(message, limit=30):
+    """The start of a message for the Markdown summary: one line, shortened, with every Markdown character escaped so
+    that an uploaded text cannot add an image (which would make the viewer's browser fetch it), a link or a heading."""
+    text = " ".join(message.split())
+    if len(text) > limit:
+        text = text[:limit].rstrip() + "\u2026"
+    return re.sub(r"([\\`*_{}\[\]()<>#+\-.!|~&])", r"\\\1", text)
+
+
+def foreign_note(foreign_messages, total):
+    """A warning for the summary: how many messages do not look like English, with the start of the first three."""
+    start = ", ".join("\u201c%s\u201d" % excerpt(m) for m in foreign_messages[:3])
+    return ("\u26a0\ufe0f %d of %d messages do not look like English (for example %s). The model was trained on English "
+            "messages only, so their results are unreliable." % (len(foreign_messages), total, start))
+
+
+def run_file(path, probabilities, threshold, foreign=None):
+    """For the demo's file upload: (summary text, table rows, path of the result CSV).
+
+    foreign(message) -> bool tells which messages do not look like English; the summary then says how many.
+    """
     if not path:
         return "### Choose a file first", None, None
     try:
@@ -65,4 +85,8 @@ def run_file(path, probabilities, threshold):
     with open(out, "w", encoding="utf-8", newline="") as f:
         f.write(to_csv(rows))
     flagged = sum(r["label"] == "spam" for r in rows)
-    return "### %d of %d messages flagged as spam" % (flagged, len(rows)), [[r[k] for k in FIELDS] for r in rows], out
+    summary = "### %d of %d messages flagged as spam" % (flagged, len(rows))
+    odd = [r["message"] for r in rows if foreign and foreign(r["message"])]
+    if odd:
+        summary += "\n\n" + foreign_note(odd, len(rows))
+    return summary, [[r[k] for k in FIELDS] for r in rows], out

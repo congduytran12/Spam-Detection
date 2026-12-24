@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 
 import pytest
@@ -61,3 +62,28 @@ def test_run_file_reports_problems_instead_of_raising(tmp_path):
     empty.write_text("", encoding="utf-8")
     summary, table, out = batch.run_file(str(empty), None, 0.5)
     assert summary.startswith("### No messages found") and table is None and out is None
+
+
+def test_run_file_warns_about_messages_that_do_not_look_english(tmp_path):
+    src = tmp_path / "in.csv"
+    src.write_text("message\nwin money now\nChúc mừng bạn đã trúng thưởng một nghìn đô la\nsee you at lunch\n", encoding="utf-8")
+    summary, table, out = batch.run_file(str(src), lambda ms: [0.9] * len(ms), 0.5, foreign=lambda m: "Chúc" in m)
+    assert summary.startswith("### 3 of 3 messages flagged as spam\n\n")
+    assert "1 of 3 messages do not look like English (for example \u201cChúc mừng bạn đã trúng thưởng\u2026\u201d)" in summary
+    assert "unreliable" in summary
+    assert len(table) == 3 and open(out, encoding="utf-8").read().splitlines()[0] == "message,spam_probability,label"  # the file is unchanged
+    summary, _, _ = batch.run_file(str(src), lambda ms: [0.1] * len(ms), 0.5, foreign=lambda m: False)
+    assert summary == "### 0 of 3 messages flagged as spam"  # nothing foreign, nothing added
+
+
+def test_the_note_lists_at_most_three_starts_and_shortens_long_messages():
+    note = batch.foreign_note(["a" * 50, "b", "c", "d"], 10)
+    assert note.count("\u201c") == 3 and "\u201cd\u201d" not in note and "a" * 30 + "\u2026" in note
+    assert note.startswith("\u26a0\ufe0f 4 of 10 messages do not look like English")
+
+
+def test_the_note_cannot_carry_markdown_from_an_uploaded_message():
+    note = batch.foreign_note(["![x](http://example.invalid/a.png) <img src=x> more words here", "line one\n\n# a heading"], 5)
+    assert "![" not in note and "](" not in note and "<" not in note.replace("\\<", "") and "\n" not in note
+    shown = re.sub(r"\\(.)", r"\1", note)  # what a reader sees once the escapes are rendered
+    assert "![x](http://example.invalid/a" in shown and "line one # a heading" in shown
