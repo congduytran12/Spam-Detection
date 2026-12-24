@@ -142,12 +142,16 @@ Data: nothing is bundled, and the three Vietnamese sets found in the literature 
 
 How the Vietnamese runs are evaluated:
 - the same recipe as the English leave-one-source-out run (AdamW, learning rate 2e-5, 4 epochs, early stopping on the validation F1, threshold 0.5), as mean and standard deviation over 3 seeds;
-- one row per source, because reviews, SMS and email are different kinds of text, so a result on reviews is not a result on SMS;
+- one row per source (also when there is only one, so the table says what kind of text the result is about), because reviews, SMS and email are different kinds of text, so a result on reviews is not a result on SMS;
 - for the SMS corpus, the operator spam is reported apart: the same data without tagged messages, and the rule "tag means spam" (the baseline of the paper) next to the model, so that the easy spam does not hide how the model does on the rest;
-- leave-one-source-out when two or more sources are available;
-- the data is re-split, so the numbers are not comparable to results published on an official split.
+- leave-one-source-out when two or more sources are available, for every seed and as mean and standard deviation too (it trains one model per source and seed, so 3 sources and 3 seeds mean 9 extra runs); a held-out SMS source gets the same extra rows as above;
+- the data is re-split, so the numbers are not comparable to results published on an official split. A (source, label) group of 3 or more messages gives at least one message to validation and one to test, so that no group is missing from the evaluation.
 
-Models: XLM-R base (MIT licence) reads raw text. PhoBERT expects word-segmented text (the model card recommends VnCoreNLP's RDRSegmenter, which needs Java; `--segmenter vncorenlp`). `vinai/phobert-base-v2` is under AGPL-3.0 and `vinai/phobert-base` under MIT, so read the licence before publishing a model fine-tuned from one of them.
+Models: XLM-R base (MIT licence) reads raw text. PhoBERT expects word-segmented text (the model card recommends VnCoreNLP's RDRSegmenter, which needs Java and the Python package `py_vncorenlp`; `pip install py_vncorenlp`, it is not in `requirements.txt` because XLM-R does not need it; then `--segmenter vncorenlp`). `vinai/phobert-base-v2` is under AGPL-3.0 and `vinai/phobert-base` under MIT, so read the licence before publishing a model fine-tuned from one of them.
+
+Files and reports you can trust: every file is written in one step, so a stopped run leaves complete files and not half of one. `prepare_vi.py` writes `stats.json` last, with the SHA-256 of `train.csv`, `val.csv` and `test.csv`, and `train_vi.py` refuses a folder whose files do not match it (files of two preparations mixed). The model folder keeps the SHA-256 of its files in `vi_spam.json`, and `load_predictor` refuses a folder that holds files of two runs. A report names its run (`run_id`, also in the model folder), its settings and the data it was made on; `--reuse-report` (used by the notebook) skips training only when the report matches the settings and the data exactly and its model is still in `--out`, and trains again otherwise. Two runs must not use the same `--out` or `--report` at the same time.
+
+Two more things about the data files: a message that starts with `=`, `+`, `-` or `@` is written to the CSV with a `'` in front (a spreadsheet that opens the file would run it as a formula), and `train_vi.py` takes the `'` off again when it reads the file. The `carrier_regex` of a source is run by Python's `re`, which has no time limit, so keep it simple (a pattern with nested repeats such as `(a+)+` can run for hours on a long message); the config is trusted like code, and a pattern that does not compile stops the run with the name of its source.
 
 ### Reproduce
 - Baseline: python data/utils/clean_and_split.py && python baseline.py
