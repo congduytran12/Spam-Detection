@@ -11,6 +11,7 @@ jobs:
         with:
           python-version: "3.12"
       # batch.py, explain.py and the logic of language.py need nothing but the standard library; the tests that use
-      # the real language detectors need langdetect and langid
-      - run: pip install pytest langdetect==1.0.9 langid==1.1.6
+      # the real language detectors need langdetect and langid; the data preparation and the reporting of train_vi.py
+      # need pandas and scikit-learn. The tests that train a tiny model need torch and transformers and are skipped here.
+      - run: pip install pytest pandas scikit-learn langdetect==1.0.9 langid==1.1.6
       - run: pytest -q
