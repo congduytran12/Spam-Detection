@@ -52,8 +52,9 @@ pip install -r requirements.txt
 ## Directory Structure
 ```
 ├─── data/          raw sources (sms, telegram, enron) and the scripts in data/utils;
-│                   clean_and_split.py writes the cleaned splits to data/clean/ (not committed)
-├─── notebooks/     Colab notebooks: train, demo, leave-one-source-out and threshold, deploy to Hugging Face
+│                   clean_and_split.py writes the cleaned splits to data/clean/ (not committed);
+│                   vietnamese/ holds notes on the Vietnamese data sets (no data), prepare_vi.py builds data/clean_vi/
+├─── notebooks/     Colab notebooks: train, demo, leave-one-source-out and threshold, Vietnamese model, deploy to Hugging Face
 ├─── plots/         metrics results and plots
 ├─── roberta-spam/  tokenizer and config files of the trained model (the weights are not in the repository)
 ├─── utils/         helper functions
@@ -61,8 +62,9 @@ pip install -r requirements.txt
 ├─── batch.py       reads message files and writes the result CSV (no model needed)
 ├─── explain.py     word-by-word explanation of a verdict (no model needed)
 ├─── language.py   does a message look like English? (no model needed)
-├─── tests/         pytest for batch.py, explain.py and language.py
+├─── tests/         pytest for batch.py, explain.py, language.py, prepare_vi.py and train_vi.py
 ├─── baseline.py    TF-IDF + Logistic Regression baseline
+├─── train_vi.py    fine-tunes XLM-R or PhoBERT on Vietnamese data and reports per source (see Vietnamese model)
 ├─── demo.ipynb     notebook to train, evaluate and try the detector
 ├─── detector.py    SpamMessageDetector with methods train, evaluate, detect
 └─── dataset.py     custom dataset class for spam messages
@@ -111,7 +113,7 @@ app.py is a small Gradio interface with an adjustable spam threshold.
 - **Many messages at once**: under "Check many messages at once" upload a CSV with a `message` column (or a text file with one message per line), up to 500 messages. The threshold above the box applies, the table shows each message with its spam probability and label, and the result can be downloaded as CSV (`message,spam_probability,label`). The reading and writing of the files is in `batch.py`, tested without the model in `tests/test_batch.py`.
 
 ### Limitations
-- The model only knows English. On other languages its verdict is not meaningful, which is why the demo warns about them (see Language check above); the warning misses some messages, especially short ones and ones typed without accents.
+- The model only knows English. On other languages its verdict is not meaningful, which is why the demo warns about them (see Language check above); the warning misses some messages, especially short ones and ones typed without accents. Code for a Vietnamese model exists but has not been run on real data yet (see Vietnamese model below).
 - Some of the most confident errors look like mislabelled examples, mostly in the Telegram data.
 - Scores on unseen sources are much lower than on the mixed test set (tables below).
 
@@ -132,7 +134,23 @@ RoBERTa has the higher PR-AUC on all three unseen sources, so it ranks messages 
 ### Decision threshold
 On the mixed data, the threshold with the best validation F1 was 0.27 (0.9851 vs 0.9848 at 0.5). On test it gave F1 98.63% vs 98.75% at 0.5, so 0.5 is kept.
 
+### Vietnamese model
+
+The English model above does not know Vietnamese. `train_vi.py` fine-tunes XLM-RoBERTa base (the default) or PhoBERT on Vietnamese data and reports on a Vietnamese test set of its own, never mixed with the English tables above. **No Vietnamese model has been trained yet.** The code is tested on a tiny randomly initialised model (`tests/test_train_vi_model.py`), and the results will be added here after a run of [notebooks/train_vi_colab.ipynb](notebooks/train_vi_colab.ipynb) (Google Colab, T4 GPU).
+
+Data: nothing is bundled, and the three Vietnamese sets found in the literature differ a lot: the SMS corpus of Pham and Le-Hong (6,599 messages, about 70% of the spam sent by the mobile operators with tags such as [QC...]), VNSED (6,008 emails) and ViSpamReviews (product reviews, not SMS). None of them states a licence, and only ViSpamReviews has a download page (Hugging Face Hub). [data/vietnamese/README.md](data/vietnamese/README.md) has the details, and `data/utils/prepare_vi.py` builds the splits from the files you download (Unicode NFC, duplicates and conflicting labels removed before the 80/10/10 split, like the English data).
+
+How the Vietnamese runs are evaluated:
+- the same recipe as the English leave-one-source-out run (AdamW, learning rate 2e-5, 4 epochs, early stopping on the validation F1, threshold 0.5), as mean and standard deviation over 3 seeds;
+- one row per source, because reviews, SMS and email are different kinds of text, so a result on reviews is not a result on SMS;
+- for the SMS corpus, the operator spam is reported apart: the same data without tagged messages, and the rule "tag means spam" (the baseline of the paper) next to the model, so that the easy spam does not hide how the model does on the rest;
+- leave-one-source-out when two or more sources are available;
+- the data is re-split, so the numbers are not comparable to results published on an official split.
+
+Models: XLM-R base (MIT licence) reads raw text. PhoBERT expects word-segmented text (the model card recommends VnCoreNLP's RDRSegmenter, which needs Java; `--segmenter vncorenlp`). `vinai/phobert-base-v2` is under AGPL-3.0 and `vinai/phobert-base` under MIT, so read the licence before publishing a model fine-tuned from one of them.
+
 ### Reproduce
 - Baseline: python data/utils/clean_and_split.py && python baseline.py
 - RoBERTa: [notebooks/train_colab.ipynb](notebooks/train_colab.ipynb) (Google Colab, T4 GPU)
 - Unseen sources and threshold: [notebooks/loso_threshold_colab.ipynb](notebooks/loso_threshold_colab.ipynb) (Google Colab, T4 GPU)
+- Vietnamese: [notebooks/train_vi_colab.ipynb](notebooks/train_vi_colab.ipynb) (Google Colab, T4 GPU), or `python data/utils/prepare_vi.py --config data/vietnamese/sources.json` and then `python train_vi.py --model xlm-roberta-base --seeds 42,43,44 --loso`
