@@ -75,15 +75,25 @@ def test_early_stopping_ends_training_after_patience_epochs_without_improvement(
     assert len(history) == 3
 
 
-def test_the_segmenter_is_applied_before_tokenising(tiny_model):
-    seen = []
+def test_the_segmenter_is_applied_before_tokenising(tiny_model, monkeypatch):
+    segmented, tokenised = [], []
 
     def spy(text):
-        seen.append(text)
-        return text
+        segmented.append(text)
+        return f"<{text}>"  # a change that can be told from the original
 
-    train_vi.fit(tiny_model, toy(4), toy(2, seed=1), spy, dict(CFG, epochs=1), 0, torch.device("cpu"), log=lambda *_: None)
-    assert len(seen) == 8 + 4 and all(isinstance(t, str) for t in seen)
+    real_encode = train_vi.encode
+
+    def record(tokenizer, texts, max_length):
+        tokenised.extend(texts)
+        return real_encode(tokenizer, texts, max_length)
+
+    monkeypatch.setattr(train_vi, "encode", record)
+    train, val = toy(4), toy(2, seed=1)
+    train_vi.fit(tiny_model, train, val, spy, dict(CFG, epochs=1), 0, torch.device("cpu"), log=lambda *_: None)
+    assert sorted(segmented) == sorted(train["text"].tolist() + val["text"].tolist())  # 8 + 4 messages, each once
+    # the tokenizer is given what the segmenter returned (training and validation texts alike), never the originals
+    assert len(tokenised) == 8 + 4 and sorted(tokenised) == sorted(f"<{t}>" for t in segmented)
 
 
 def test_command_line_end_to_end_saves_a_model_that_load_predictor_reads_back(tiny_model, tmp_path, monkeypatch, capsys):
@@ -92,18 +102,62 @@ def test_command_line_end_to_end_saves_a_model_that_load_predictor_reads_back(ti
     for name, n in (("train", 40), ("val", 12), ("test", 12)):
         toy(n, sources=("sms", "reviews"), seed=len(name)).to_csv(data / f"{name}.csv", index=False)
     out, report = tmp_path / "model", tmp_path / "report.json"
-    train_vi.main(["--data", str(data), "--model", tiny_model, "--seeds", "1,2", "--loso", "--out", str(out),
-                   "--report", str(report), "--max-length", "16", "--batch-size", "16", "--epochs", "4", "--lr", "3e-3"])
+    argv = ["--data", str(data), "--model", tiny_model, "--seeds", "1,2", "--loso", "--out", str(out),
+            "--report", str(report), "--max-length", "16", "--batch-size", "16", "--epochs", "4", "--lr", "3e-3"]
+    train_vi.main(argv)
     shown = capsys.readouterr().out
     assert "Leave-one-source-out" in shown and "| all |" in shown and "| Unseen source |" in shown
+    assert "| sms |" in shown and "| reviews |" in shown  # one row per source in the table of the test set
+    for seed in (1, 2):  # every seed trains for each of the two held-out sources, not only the first seed
+        assert shown.count(f"[held-out run, seed {seed}] epoch 1:") == 2
     saved = json.loads(report.read_text(encoding="utf-8"))
     assert saved["seeds"] == [1, 2] and set(saved["leave_one_source_out"]) == {"reviews", "sms"}
     assert saved["test"]["all"]["f1"]["mean"] is not None
+    assert set(saved["test"]) == {"all", "reviews", "sms"}
+    assert saved["leave_one_source_out"]["sms"]["val_f1_seen_sources"]["sd"] is not None
     meta = json.loads((out / train_vi.META_FILE).read_text(encoding="utf-8"))
     assert meta["segmenter"] == "none" and meta["max_length"] == 16
+    # the report and the model folder name the same run, and the report names the data it was made on
+    assert saved["run_id"] == meta["run_id"] and saved["data_sha256"] == train_vi.data_fingerprint(str(data))
+    assert train_vi.report_is_current(str(report), train_vi.parse_args(argv))
+    assert [p for p in os.listdir(out) if p.startswith(".staging-")] == []
     predict = train_vi.load_predictor(str(out))
     probs = predict(["khuyen mai click link", "hop luc an trua"])
     assert probs.shape == (2,) and probs[0] > probs[1]
+    # a folder with a weights file that is not the one of its metadata is refused instead of being used
+    weights = next(name for name in meta["files_sha256"] if name.endswith((".safetensors", ".bin")))
+    (out / weights).write_bytes(b"not the weights of this run")
+    with pytest.raises(ValueError, match="is missing, or is not the file"):
+        train_vi.load_predictor(str(out))
+
+
+def test_a_source_named_all_stops_the_run_before_any_training(tiny_model, tmp_path, capsys):
+    data = tmp_path / "data"
+    data.mkdir()
+    for name, n in (("train", 20), ("val", 8), ("test", 8)):
+        toy(n, sources=("all", "reviews")).to_csv(data / f"{name}.csv", index=False)  # a hand-made folder: nothing refused it
+    with pytest.raises(ValueError, match="both called"):
+        train_vi.main(["--data", str(data), "--model", tiny_model, "--report", str(tmp_path / "r.json"),
+                       "--max-length", "16", "--epochs", "1"])
+    assert "epoch 1" not in capsys.readouterr().out and not (tmp_path / "r.json").exists()
+
+
+def test_reuse_report_skips_a_finished_run_and_repeats_one_with_other_settings(tiny_model, tmp_path, capsys):
+    data = tmp_path / "data"
+    data.mkdir()
+    for name, n in (("train", 20), ("val", 8), ("test", 8)):
+        toy(n).to_csv(data / f"{name}.csv", index=False)
+    report = tmp_path / "r.json"
+    base = ["--data", str(data), "--model", tiny_model, "--report", str(report), "--max-length", "16", "--epochs", "1",
+            "--reuse-report"]
+    train_vi.main(base + ["--seeds", "1"])
+    finished = report.read_bytes()
+    capsys.readouterr()
+    train_vi.main(base + ["--seeds", "1"])
+    assert report.read_bytes() == finished and "nothing to train" in capsys.readouterr().out
+    train_vi.main(base + ["--seeds", "2"])  # other settings: the old report is not the result of this run
+    assert report.read_bytes() != finished and json.loads(report.read_text(encoding="utf-8"))["seeds"] == [2]
+    assert [p for p in os.listdir(tmp_path) if p.endswith(".tmp")] == []
 
 
 def test_loso_with_a_single_source_says_so(tiny_model, tmp_path, monkeypatch, capsys):
