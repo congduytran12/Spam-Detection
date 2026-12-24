@@ -1,5 +1,5 @@
 {
-  "_readme": "Copy this file to data/vietnamese/sources.json and fix the paths and column names to match the files you downloaded. 'spam' and 'ham' list every label value of that file (compared ignoring case); a value that is in neither list is dropped and counted. carrier_regex is optional: messages that match it get carrier=True and are reported apart (for operator tags such as [QC...] or [TB...]; check it against your copy of the data).",
+  "_readme": "Copy this file to data/vietnamese/sources.json and fix the paths and column names to match the files you downloaded. 'spam' and 'ham' list every label value of that file (compared ignoring case); a value that is in neither list is dropped and counted. carrier_regex is optional: messages that match it get carrier=True and are reported apart (for operator tags such as [QC...] or [TB...]; check it against your copy of the data; keep it simple, Python's re has no time limit). Every source needs its own name, and 'all' is not allowed.",
   "sources": [
     {
       "name": "sms",
