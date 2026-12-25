@@ -4,3 +4,8 @@ __pycache__/
 data/clean/
 *.safetensors
 *.bin
+data/clean_vi/
+data/vietnamese/raw/
+data/vietnamese/sources.json
+models/
+vncorenlp/
